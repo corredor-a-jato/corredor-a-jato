@@ -1609,4 +1609,131 @@ adm.onclick=e=>{
   if(D.copia){copiar(b,D.copia.split(' ').join('\n'));return}
   if(D.um){b.disabled=true;criarUm(+D.um);return}
   if(!souDonoAgora)return;
-  if(D.sn){const e=$('email').value;seloNovo=(seloNovo+1)%SELOS.le
+  if(D.sn){const e=$('email').value;seloNovo=(seloNovo+1)%SELOS.length;desenharAdm();$('email').value=e;return}
+  if(D.add){addAdm($('email').value.trim().toLowerCase());return}
+  if(D.rem){
+    if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
+    removerAdm(D.rem);return;
+  }
+  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();if(admAba===5)lerEquipe();return}
+  if(D.sl){mudar(D.sl,'selo');return}
+  if(D.cr){mudar(D.cr,'cor');return}
+  if(D.novo){criarCodigos(+D.novo);return}
+  
+  if(D.ap){
+    if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
+    db.collection('jogadores').doc(D.ap).delete().then(lerRanking,falhou);return;
+  }else if(x==='fichas')darMais(Math.floor(+$('qtd').value)||0);
+  else if(x==='vel')ADM.vel=ADM.vel===1?1.5:ADM.vel===1.5?.5:1;
+  else ADM[x]=!ADM[x];
+  if(x==='skins'&&!ADM.skins){
+    const h=ler('heroi',0);vestir(liberada(h)?h:0);
+    moedaSkin=ler('moedaSkin',0);if(!temMoeda(moedaSkin))moedaSkin=0;
+  }
+  const rolagem=$('admpag').scrollTop;desenharAdm();$('admpag').scrollTop=rolagem;
+};
+requestAnimationFrame(quadro);
+
+/* ---------- contagem regressiva, fogos e códigos da virada ---------- */
+{
+const SIMULADO=false;
+const css=document.createElement('style');
+css.textContent=`#contagem{margin:6px auto 0;display:inline-block;background:#10204a;color:#ffc928;border-radius:12px;padding:6px 14px;font:bold 15px system-ui,sans-serif}
+#fogos{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:29}
+.cod{position:fixed;left:50%;z-index:30;transform:translateX(-50%);text-align:center;white-space:nowrap;color:#fff;font:bold 16px system-ui,sans-serif;text-shadow:0 0 6px #000,0 0 3px #000}
+.cod b{display:block;font-size:34px;letter-spacing:3px;margin:4px 0 8px;text-shadow:0 0 6px currentColor,0 0 18px currentColor,0 3px 0 #000}
+.cod button{border:0;border-radius:14px;padding:11px 26px;background:#ffc928;color:#10204a;font:bold 17px system-ui,sans-serif;box-shadow:0 0 18px #ffc928}
+#guardados{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;background:rgba(10,16,48,.85)}
+#guardados[hidden]{display:none}
+#guardados>div{background:#fff;color:#10204a;border-radius:22px;padding:20px;width:min(320px,88vw);max-height:80%;overflow:auto;text-align:center;font:16px system-ui,sans-serif}
+#guardados b{display:block;font-size:24px;letter-spacing:2px;user-select:text;-webkit-user-select:text}
+#guardados button{margin-top:12px;border:0;border-radius:14px;padding:12px 24px;background:#ff8a1f;font:bold 17px system-ui,sans-serif}`;
+document.head.appendChild(css);
+const poe=(tag,id,pai)=>{const e=document.createElement(tag);if(id)e.id=id;(pai||document.body).appendChild(e);return e};
+const relog=poe('div','contagem',document.querySelector('#menu header'));
+const ceu=poe('canvas','fogos'),d=ceu.getContext('2d');
+const guardados=poe('div','guardados');guardados.hidden=true;
+for(const ev of['pointerdown','keydown'])guardados.addEventListener(ev,e=>e.stopPropagation());
+/* no jogo oficial o progresso fica salvo, para cada código passar uma vez só */
+let estado=SIMULADO?{prox:0,pegos:[]}:ler('show2027',{prox:0,pegos:[]});
+const salvar=()=>{if(!SIMULADO)gravar('show2027',estado)};
+const DURA=3600000;                 /* o show vale da meia-noite até 1h */
+relog.onclick=()=>{
+  if(Date.now()<VIRADA)return;
+  guardados.innerHTML='<div><h2>🎁 Códigos que você copiou</h2>'+(estado.pegos.length?estado.pegos.map(i=>`<p>${FESTA[i][1]}<b>${FESTA[i][0]}</b></p>`).join(''):'<p>Nenhum ainda</p>')+'<button>Fechar</button></div>';
+  guardados.querySelector('button').onclick=()=>guardados.hidden=true;guardados.hidden=false;
+};
+let faiscas=[],foguetes=[],atual=null,antes=0,ultimo=0,espera=1200;
+function explodir(x,y,matiz,n=44){
+  const cor=`hsl(${matiz},100%,65%)`;
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2,v=(i%2?1.4:3)+Math.random();faiscas.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,cor,vida:70})}
+}
+function atirar(x,y,fim){foguetes.push({x,y:ceu.height,alvo:y,matiz:Math.random()*360|0,fim})}
+/* fogos de vitória: recorde novo, missão completa e presente */
+let vitoriaAte=0;
+window.soltarFogos=()=>{vitoriaAte=Date.now()+4000};
+/* presente para quem abrir o jogo no dia 1º de janeiro, uma vez só */
+function presente(){
+  if(vivo||pausa||new Date().toDateString()!==new Date(2027,0,1).toDateString()||ler('presente2027',false))return;
+  gravar('presente2027',true);darMais(5);som('recorde');window.soltarFogos();
+  faixaNaTela('🎁 Presente de Ano Novo!\n+5 fichas');
+}
+function lancar(){
+  const i=estado.prox,y=ceu.height*.52;
+  atual={i,fase:'subindo'};
+  atirar(ceu.width/2,y,matiz=>{
+    estado.prox=i+1;salvar();som('recorde');
+    const el=poe('div');el.className='cod';
+    el.innerHTML=`${FESTA[i][1]}<b style="color:hsl(${matiz},100%,75%)">${FESTA[i][0]}</b><button>Copiar</button>`;
+    el.style.top=y+'px';
+    for(const ev of['pointerdown','keydown'])el.addEventListener(ev,e=>e.stopPropagation());
+    const botao=el.querySelector('button');
+    botao.onclick=()=>{
+      if(atual.pego)return;atual.pego=true;atual.t=Math.max(atual.t,TEMPO-1.5);
+      estado.pegos.push(i);salvar();copiar(botao,FESTA[i][0]);
+      explodir(ceu.width/2,parseFloat(el.style.top),50,60);
+    };
+    atual={i,fase:'voando',el,y,t:0,pego:false};
+  });
+}
+const TEMPO=8;                      /* segundos que cada código fica na tela */
+function quadro(agora){
+  const dt=Math.min(.05,(agora-ultimo)/1000||0),k=dt*60;ultimo=agora;
+  if(ceu.width!==innerWidth||ceu.height!==innerHeight){ceu.width=innerWidth;ceu.height=innerHeight}
+  d.clearRect(0,0,ceu.width,ceu.height);
+  foguetes=foguetes.filter(f=>{
+    f.y-=9*k;d.globalAlpha=1;d.fillStyle='#fff';d.fillRect(f.x-2,f.y,4,10);
+    faiscas.push({x:f.x,y:f.y+10,vx:Math.random()-.5,vy:1,cor:'#ffc928',vida:20});
+    if(f.y>f.alvo)return true;
+    explodir(f.x,f.y,f.matiz);if(f.fim)f.fim(f.matiz);return false;
+  });
+  faiscas=faiscas.filter(f=>(f.vida-=k)>0);
+  for(const f of faiscas){f.x+=f.vx*k;f.y+=f.vy*k;f.vy+=.035*k;d.globalAlpha=Math.min(1,f.vida/60);d.fillStyle=f.cor;d.fillRect(f.x,f.y,3,3)}
+  if(atual&&atual.fase==='voando'){
+    atual.t+=dt;atual.y-=ceu.height*.05*dt;
+    atual.el.style.top=atual.y+'px';
+    atual.el.style.opacity=Math.min(1,(TEMPO-atual.t)/2);
+    if(atual.t>=TEMPO){atual.el.remove();atual=null;espera=1200}
+  }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+setInterval(()=>{
+  const agora=Date.now(),falta=VIRADA-agora;
+  if(falta>0){
+    const t=Math.ceil(falta/1000),dias=Math.floor(t/86400),p=n=>String(n).padStart(2,'0');
+    relog.textContent=(SIMULADO?'🧪 Teste: códigos em ':'🎆 Ano Novo em ')+(dias?dias+'d ':'')+p(Math.floor(t/3600)%24)+':'+p(Math.floor(t/60)%60)+':'+p(t%60);
+  }else relog.textContent='🎁 Feliz 2027! Toque para ver seus códigos';
+  const temShow=falta<=0&&-falta<DURA&&estado.prox<FESTA.length;
+  if(temShow&&!atual&&!vivo&&!pausa&&!document.hidden){espera-=200;if(espera<=0)lancar()}
+  presente();
+  const forte=temShow||agora<vitoriaAte||(falta<=0&&-falta<30000);
+  if((forte||(ANO&&vivo))&&agora-antes>(agora<vitoriaAte?300:forte?900:2500)&&!document.hidden){
+    antes=agora;atirar(ceu.width*(.15+Math.random()*.7),ceu.height*(.08+Math.random()*.25));
+  }
+},200);
+}
+}
+</script>
+</body>
+</html>
