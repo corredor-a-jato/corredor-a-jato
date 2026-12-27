@@ -1254,7 +1254,7 @@ function desenharAdm(){
     '<p>Testes não valem para o ranking, só o Sem moedas vale</p><div class="grade">'+liga('inv','Não bater')+liga('sem','Sem obstáculos')+liga('semMoeda','Sem moedas (difícil)')+carta('vel','Velocidade',ADM.vel+'x',ADM.vel!==1)+'</div>',
     '<p>Libera personagens e moedas só para testar</p><div class="grade">'+liga('skins','Liberar tudo')+'</div>',
     '<p>Toque no selo ou na cor para trocar</p>'+(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}<br><button data-sl="${esc(d.id)}">Selo: ${SELOS[d.selo]?.[0]||'nenhum'}</button><button data-cr="${esc(d.id)}">Cor: ${CORES_NOME[d.cor]||'normal'}</button><button data-ap="${esc(d.id)}">Apagar</button></div>`).join('')||'<p>Ranking vazio</p>'),
-    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}</div>`).join(''),
+    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+(codigos.some(k=>!k.usado)?`<button class="linha" data-copia="${codigos.filter(k=>!k.usado).map(k=>esc(k.id)).join(' ')}">Copiar todos os livres</button>`:'')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}${k.usado?'':`<br><button data-copia="${esc(k.id)}">Copiar</button>`}</div>`).join(''),
     `<p>Você tem <b>${ler('fichas',0)}</b> de ${MAX_FICHAS} fichas</p><input id="qtd" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas?" aria-label="Quantidade de fichas"><button class="linha" data-x="fichas">Adicionar</button>`
   ];
   tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
@@ -1269,6 +1269,15 @@ adm.onclick=e=>{
   if(D.sl){mudar(D.sl,'selo');return}
   if(D.cr){mudar(D.cr,'cor');return}
   if(D.novo){criarCodigos(+D.novo);return}
+  if(D.copia){
+    const txt=D.copia.split(' ').join('\n');
+    navigator.clipboard.writeText(txt).then(()=>b.textContent='Copiado!',()=>{
+      // navegador sem permissão: copia por um campo temporário
+      const c=document.createElement('textarea');c.value=txt;document.body.appendChild(c);c.select();
+      b.textContent=document.execCommand('copy')?'Copiado!':'Não deu para copiar';c.remove();
+    });
+    return;
+  }
   if(D.ap){
     if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
     db.collection('jogadores').doc(D.ap).delete().then(lerRanking,falhou);return;
