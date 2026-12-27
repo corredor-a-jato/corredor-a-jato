@@ -1452,10 +1452,15 @@ addEventListener('pointerdown',e=>{toque={x:e.clientX,y:e.clientY,id:e.pointerId
 addEventListener('pointermove',e=>{
   if(!toque||e.pointerId!==toque.id)return;
   const dx=e.clientX-toque.x,dy=e.clientY-toque.y,ax=Math.abs(dx),ay=Math.abs(dy);
-  if(Math.max(ax,ay)<24)return;
-  // um arrasto = um movimento só, na direção mais forte; para outro, solte e arraste de novo
-  acao(ax>=ay?(dx<0?'e':'d'):(dy<0?'c':'b'));
-  toque=null;
+  const lado=ax>=ay;
+  if(Math.max(ax,ay)<28)return;
+  // arrasto na diagonal faz os dois: pula (ou desliza) e troca de trilho
+  const diagonal=Math.min(ax,ay)>16&&Math.min(ax,ay)>Math.max(ax,ay)*.5;
+  const h=!toque.h&&(lado||diagonal), v=!toque.v&&(!lado||diagonal);
+  if(v){toque.v=true;acao(dy<0?'c':'b')}
+  if(h){toque.h=true;acao(dx<0?'e':'d')}
+  // sem soltar o dedo, ainda dá para fazer o outro movimento
+  toque.x=e.clientX;toque.y=e.clientY;
 });
 addEventListener('pointerup',()=>toque=null);addEventListener('pointercancel',()=>toque=null);
 
@@ -1679,7 +1684,7 @@ function presente(){
   faixaNaTela('🎁 Presente de Ano Novo!\n+5 fichas');
 }
 function lancar(){
-  const i=estado.prox,y=ceu.height*.52;
+  const i=estado.prox,y=ceu.height*.36;
   atual={i,fase:'subindo'};
   atirar(ceu.width/2,y,matiz=>{
     estado.prox=i+1;salvar();som('recorde');
@@ -1710,7 +1715,7 @@ function quadro(agora){
   faiscas=faiscas.filter(f=>(f.vida-=k)>0);
   for(const f of faiscas){f.x+=f.vx*k;f.y+=f.vy*k;f.vy+=.035*k;d.globalAlpha=Math.min(1,f.vida/60);d.fillStyle=f.cor;d.fillRect(f.x,f.y,3,3)}
   if(atual&&atual.fase==='voando'){
-    atual.t+=dt;atual.y-=ceu.height*.05*dt;
+    atual.t+=dt;atual.y-=ceu.height*.03*dt;
     atual.el.style.top=atual.y+'px';
     atual.el.style.opacity=Math.min(1,(TEMPO-atual.t)/2);
     if(atual.t>=TEMPO){atual.el.remove();atual=null;espera=1200}
