@@ -131,6 +131,8 @@ button{color:var(--tinta)}
 .saldo{display:flex;align-items:center;justify-content:center;gap:8px;font-size:26px}.saldo svg{width:40px;height:30px}
 .vit{display:flex;gap:5px;margin:8px 0}.vit .premio{flex:1;min-width:0}
 #menu #painel .abrir{width:100%;background:#ff8a1f;box-shadow:0 5px 0 #a94b00;font-size:20px}
+#admpag .linha button{width:auto;font-size:13px;padding:5px 8px;margin:3px}
+#online li{margin:3px 0}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
 </head>
@@ -145,6 +147,9 @@ button{color:var(--tinta)}
 <div id="parado" hidden><h1>Pausado</h1><button id="continuar">Continuar</button><button class="sec" id="desistir">Menu</button></div>
 <div id="dica">Deslize o dedo ou use as setas / WASD</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 if(!window.THREE){document.getElementById('dica').textContent='Não foi possível carregar o 3D. Recarregue a página.'}else{
 let MAPA='cidade';try{MAPA=JSON.parse(localStorage.getItem('mapa'))||'cidade'}catch(e){}
@@ -554,9 +559,12 @@ const SELOS=[
   ['Influencer',selo_('Influencer','#159947','M12 4l2.3 5 5.400.6-4 3.700 1.100 5.400L12 16l-4.800 2.700 1.100-5.400-4-3.700 5.400-.6z')]
 ];
 const CORES_NOME=['Roxo','Dourado','Verde'];
-const ehDono=n=>String(n).toLowerCase().replace(/[^a-z0-9]/g,'')==='jv'&&ler('admSenha','')===ADM_SENHA;
+const ehDono=n=>String(n).toLowerCase().replace(/[^a-z0-9]/g,'')==='jv'&&ler('souDono',false);
 function nomeHTML(n){
-  if(!ehDono(n))return limpo(n);
+  if(!ehDono(n)){
+    const m=typeof meuDoc==='object'&&meuDoc;
+    return m&&m.nome===n?etiqueta(m):limpo(n);
+  }
   const sl=SELOS[ler('meuSelo',0)],cr=ler('minhaCor',0);
   return (CORES_NOME[cr]?`<span class="nome c${cr}">${limpo(n)}</span>`:`<span>${limpo(n)}</span>`)+(sl?sl[1]:'');
 }
@@ -641,8 +649,7 @@ function animar3D(d,moeda,i){
     requestAnimationFrame(passo);
   })(performance.now());
 }
-/* ===== PAINEL ADM: troque a senha aqui ===== */
-const ADM_SENHA='2026';
+/* ===== PAINEL ADM: só a conta Google do dono ===== */
 const ADM={inv:false,sem:false,semMoeda:false,skins:false,vel:1};
 let teste=false;
 const comTruque=()=>ADM.inv||ADM.sem||ADM.vel!==1;
@@ -657,7 +664,7 @@ function tela(t){
   mostrarPremio();
   if(vivo)$('tag').innerHTML=nomeHTML(apelido);
   const selo=$('tag').querySelector('.selo');if(selo)$('tag').prepend(selo);
-  $('tag').hidden=!vivo||!ehDono(apelido);
+  $('tag').hidden=!vivo||!$('tag').querySelector('.nome,.selo');
 }
 function bater(){
   if(!vivo||ADM.inv)return;
@@ -824,6 +831,7 @@ function vestir(i){
 }
 function salvarRank(d){
   if(d<1||teste)return;
+  enviarOnline(tempo);
   ranking.push({t:tempo,n:apelido.trim()||'Jogador'});
   ranking=arrumar(ranking);gravar('ranking',ranking);
 }
@@ -854,6 +862,7 @@ function painel(n){
     p.innerHTML=`<div class="saldo">${FICHA}${ler('fichas',0)} fichas</div>`+Object.entries(RODAS).map(([id,r])=>`<div class="vit">${r.itens.slice(1).map(x=>cartao(x,jaTem(x[0])?'já tem':x[2]+'%')).join('')}</div><button class="op abrir" data-rol="abrir" data-id="${id}">${r.nome}</button>`).join('')+(Object.keys(RASTROS).some(k=>premios()[k])?`<button class="op" data-rol="rastro">Rastro: ${rastroAtual()?RASTROS[rastroAtual()][0]:'desligado'}</button>`:'');
     return;
   }
+  if(n===1){painelOnline(p);return}
   if(n===0){
     p.innerHTML='<div id="lista">'+HEROIS.map((h,i)=>minutos(i)===undefined&&!liberada(i)?'':`<button data-h="${i}" class="${i===heroi?'on':''}${liberada(i)?'':' preso'}"><img src="${FOTOS[i]||''}" alt=""><span>${h.nome}</span>${liberada(i)?'':`<small>🔒 ${minutos(i)===undefined?'código':minutos(i)+` min`}</small>`}</button>`).join('')+'</div>';
   }else if(n===1){
@@ -876,7 +885,8 @@ $('painel').onclick=e=>{
   if(b.dataset.rol==='abrir'){abrirRoleta(b.dataset.id);return}
   if(b.dataset.rol){const l=[...Object.keys(RASTROS).filter(k=>premios()[k]),''];gravar('rastroSel',l[(l.indexOf(rastroAtual())+1)%l.length]);pintarRastro();painel(4);return}
   if(b.dataset.mapa){gravar('mapa',{cidade:'natal',natal:'ano',ano:'cidade'}[MAPA]||'cidade');location.reload();return}
-  if(b.dataset.meu){const y0=$('painel').scrollTop;gravar(b.dataset.meu,+b.dataset.v);tela('menu');$('painel').scrollTop=y0;return}
+  if(b.dataset.login){entrar();return}
+  if(b.dataset.meu){const y0=$('painel').scrollTop;gravar(b.dataset.meu,+b.dataset.v);sincronizar();tela('menu');$('painel').scrollTop=y0;return}
   if(b.dataset.o==='c'){resgatar();return}
   if(b.dataset.m){
     if(temMoeda(+b.dataset.m)){moedaSkin=+b.dataset.m;if(!ADM.skins)gravar('moedaSkin',moedaSkin);painel(3)}
@@ -926,10 +936,10 @@ let resgatados=ler('resgatados',[]),moedaSkin=ler('moedaSkin',0),msgCodigo='';
 const ganhou=(tipo,i)=>resgatados.some(c=>{const k=embaralha(c);return (CODIGOS[k]||ANTIGOS[k])?.[tipo]===i});
 const temMoeda=i=>ADM.skins||(i===2&&!!premios().r)||(i===3&&!!premios().e)||i===0||ganhou('moeda',i);
 if(!MOEDAS[moedaSkin]||!temMoeda(moedaSkin))moedaSkin=0;
-function liberada(i){return ADM.skins||(i===3&&!!premios().a)||(i===12&&!!premios().x)||(i===11&&!!premios().f)||melhor>=minutos(i)*60||ganhou('skin',i)}
+function liberada(i){return ADM.skins||ler('online',[]).includes(i)||(i===3&&!!premios().a)||(i===12&&!!premios().x)||(i===11&&!!premios().f)||melhor>=minutos(i)*60||ganhou('skin',i)}
 function resgatar(){
   const c=$('codigo').value.replace(/\s+/g,'').toUpperCase();
-  if(!Object.prototype.hasOwnProperty.call(CODIGOS,embaralha(c)))msgCodigo='Código inválido';
+  if(!Object.prototype.hasOwnProperty.call(CODIGOS,embaralha(c))){resgatarOnline(c);return}
   else if(resgatados.includes(c))msgCodigo='Você já resgatou esse código';
   else{
     resgatados.push(c);gravar('resgatados',resgatados);som('recorde');
@@ -1022,8 +1032,93 @@ function abrirRoleta(id){
     },4200);
   };
 }
+/* ===== ONLINE (Firebase) ===== */
+var db=null,auth=null,usuario=null,souDonoAgora=false,meuDoc=null,lista=[],codigos=[],aviso_='';
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function etiqueta(d){
+  const nome=esc(d.nome),sl=SELOS[d.selo];
+  return (CORES_NOME[d.cor]?`<span class="nome c${+d.cor}">${nome}</span>`:nome)+(sl?sl[1]:'')+(d.dono?'<span class="cargo">Dono</span>':'');
+}
+function falhou(e){aviso_='Falhou: '+(e.code||e.message);atualizaTelas()}
+function atualizaTelas(){
+  if(menu&&aba===1)painel(1);
+  if($('adm')&&!$('adm').hidden)desenharAdm();
+}
+function lerRanking(){
+  if(!db)return;
+  db.collection('jogadores').orderBy('t','desc').limit(50).get().then(q=>{lista=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou);
+}
+function painelOnline(p){
+  p.innerHTML=(!db?'<p>Ranking online sem conexão. Abra o jogo pelo link.</p>':(usuario?'':'<button class="op" data-login="1">Entrar com Google para participar</button>')
+    +'<ol id="online">'+lista.map(d=>`<li>${etiqueta(d)} <b>${relogio(+d.t)}</b></li>`).join('')+'</ol>'+(lista.length?'':'<p>Ninguém no ranking ainda</p>'))+(aviso_?`<p>${esc(aviso_)}</p>`:'');
+}
+function entrar(){
+  if(!auth){aviso_='Abra o jogo pelo link, no Chrome.';atualizaTelas();return}
+  aviso_='';auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(falhou);
+}
+function enviarOnline(seg){
+  if(!db||!usuario||!(seg>0)||seg>=36000)return;
+  if(meuDoc&&meuDoc.t>=seg)return;
+  const d={nome:(apelido||'Jogador').slice(0,12),t:Math.round(seg*100)/100};
+  db.collection('jogadores').doc(usuario.uid).set(d,{merge:true}).then(()=>{meuDoc={...meuDoc,...d};lerRanking()},falhou);
+}
+function sincronizar(){
+  if(!db||!souDonoAgora||!meuDoc)return;
+  const d={dono:true,selo:ler('meuSelo',0),cor:ler('minhaCor',0),nome:(apelido||'j.v').slice(0,12)};
+  db.collection('jogadores').doc(usuario.uid).set(d,{merge:true}).then(()=>{meuDoc={...meuDoc,...d};lerRanking()},falhou);
+}
+function mudar(id,campo){
+  const d=lista.find(x=>x.id===id),max=campo==='selo'?SELOS.length:CORES_NOME.length;
+  let v=(d[campo]??-1)+1;if(v>=max)v=-1;
+  db.collection('jogadores').doc(id).update({[campo]:v}).then(lerRanking,falhou);
+}
+function lerCodigos(){db.collection('codigos').get().then(q=>{codigos=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou)}
+function criarCodigos(skin){
+  const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',lote=db.batch();
+  for(let n=0;n<3;n++){
+    const c='CJ'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>abc[b%32]).join('');
+    lote.set(db.collection('codigos').doc(c),{skin,usado:false});
+  }
+  lote.commit().then(lerCodigos,falhou);
+}
+function resgatarOnline(c){
+  const fim=m=>{msgCodigo=m;painel(3)};
+  if(!/^CJ[A-Z0-9]{8}$/.test(c))return fim('Código inválido');
+  if(!db)return fim('Abra o jogo pelo link para usar esse código');
+  if(!usuario){entrar();return fim('Entre com o Google e toque em resgatar de novo')}
+  fim('Conferindo...');
+  const ref=db.collection('codigos').doc(c);
+  db.runTransaction(async tx=>{
+    const d=await tx.get(ref);
+    if(!d.exists)throw{message:'Código inválido'};
+    if(d.data().usado)throw{message:'Esse código já foi usado'};
+    tx.update(ref,{usado:true,por:usuario.uid});
+    return d.data().skin;
+  }).then(i=>{
+    if(!HEROIS[i])return fim('Atualize o jogo para receber essa skin');
+    gravar('online',[...ler('online',[]),i]);
+    festejar(i);fim('Liberado: '+HEROIS[i].nome);mostrarPremio();
+  },e=>fim(e.message||'Falhou, tente de novo'));
+}
+if(window.firebase){
+  firebase.initializeApp({apiKey:'AIzaSyD2mOvJhJHTi11gf4xF8ocN0nhPFk_HMhk',authDomain:'corredo-a-jato.firebaseapp.com',projectId:'corredo-a-jato',appId:'1:144407636373:web:6c84451b9f76d70cb06e9c'});
+  auth=firebase.auth();db=firebase.firestore();
+  auth.onAuthStateChanged(async u=>{
+    usuario=u;souDonoAgora=false;meuDoc=null;
+    if(u){
+      // as regras só deixam o dono ler este documento
+      try{await db.doc('config/dono').get();souDonoAgora=true}catch(e){}
+      try{meuDoc=(await db.collection('jogadores').doc(u.uid).get()).data()||null}catch(e){}
+      gravar('souDono',souDonoAgora);
+      if(ranking[0])enviarOnline(+ranking[0].t);
+      sincronizar();
+    }else gravar('souDono',false);
+    lerRanking();atualizaTelas();
+  });
+}
 pintarRastro();
 tela('menu');painel(0);
+$('abas').addEventListener('click',e=>{if(e.target.closest('button')?.dataset.a==='1')lerRanking()});
 for(const [tipo,n] of Object.entries({baixa:5,alta:5,trem:6,rampa:4,vindo:2}))for(let k=0;k<n;k++)reserva[tipo].push(criar(tipo));
 function acao(a){
   document.getElementById('dica').style.opacity=0;
@@ -1140,19 +1235,17 @@ function quadro(agora){
 }
 const adm=document.createElement('div');adm.id='adm';adm.hidden=true;
 adm.innerHTML='<div id="admcx"></div>';document.body.appendChild(adm);
-const lembrado=()=>ler('admSenha','')===ADM_SENHA;
-let admOk=lembrado(),toques=0,ultimo=0;
+let toques=0,ultimo=0;
 document.querySelector('#menu h1').onclick=()=>{
   const n=Date.now();toques=n-ultimo<800?toques+1:1;ultimo=n;
   if(toques>=5){toques=0;adm.hidden=false;desenharAdm()}
 };
 let admAba=0;
-function desenharAdm(erro){
+function desenharAdm(){
   const c=$('admcx');
-  const tela_=(abas,pag,botoes)=>c.innerHTML=`<h2>Painel ADM</h2><div id="admbase">${abas}<div id="admpag">${pag}</div>${botoes}</div>`;
-  const fechar='<button class="grande" data-x="fechar">Voltar ao jogo</button>';
-  if(!admOk){
-    tela_('',`<p>${erro?'Senha errada. Tente de novo.':'Digite a senha'}</p><input id="senha" type="password" inputmode="numeric" aria-label="Senha"><button class="linha" data-x="entrar">Entrar</button>`,fechar);
+  const tela_=(abas,pag)=>c.innerHTML=`<h2>Painel ADM</h2><div id="admbase">${abas}<div id="admpag">${pag}</div><button class="grande" data-x="fechar">Voltar ao jogo</button></div>`;
+  if(!souDonoAgora){
+    tela_('',`<p>${aviso_||(usuario?'Essa conta não é a do dono.':'Entre com a conta Google do dono.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>`);
     return;
   }
   const carta=(x,nome,valor,on)=>`<button class="carta${on?' on':''}" data-x="${x}">${nome}<b>${valor}</b></button>`;
@@ -1160,23 +1253,25 @@ function desenharAdm(erro){
   const paginas=[
     '<p>Testes não valem para o ranking, só o Sem moedas vale</p><div class="grade">'+liga('inv','Não bater')+liga('sem','Sem obstáculos')+liga('semMoeda','Sem moedas (difícil)')+carta('vel','Velocidade',ADM.vel+'x',ADM.vel!==1)+'</div>',
     '<p>Libera personagens e moedas só para testar</p><div class="grade">'+liga('skins','Liberar tudo')+'</div>',
-    '<p>Toque 2 vezes para apagar</p>'+(ranking.map((r,i)=>`<button class="linha" data-r="${i}">Apagar ${limpo(r.n)} ${relogio(+r.t)}</button>`).join('')||'<p>Nenhuma corrida no ranking</p>'),
-    '<p>Os códigos estão embaralhados. Guarde a sua lista em um lugar seguro.</p>'
-,
+    '<p>Toque no selo ou na cor para trocar</p>'+(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}<br><button data-sl="${esc(d.id)}">Selo: ${SELOS[d.selo]?.[0]||'nenhum'}</button><button data-cr="${esc(d.id)}">Cor: ${CORES_NOME[d.cor]||'normal'}</button><button data-ap="${esc(d.id)}">Apagar</button></div>`).join('')||'<p>Ranking vazio</p>'),
+    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}</div>`).join(''),
     `<p>Você tem <b>${ler('fichas',0)}</b> de ${MAX_FICHAS} fichas</p><input id="qtd" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas?" aria-label="Quantidade de fichas"><button class="linha" data-x="fichas">Adicionar</button>`
   ];
-  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba],fechar);
+  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
 }
 adm.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  const x=b.dataset.x;
+  const x=b.dataset.x,D=b.dataset;
   if(x==='fechar'){adm.hidden=true;tela('menu');return}
-  if(x==='entrar'){admOk=$('senha').value===ADM_SENHA;if(admOk)gravar('admSenha',ADM_SENHA);desenharAdm(!admOk);return}
-  if(!admOk)return;
-  if(b.dataset.t){admAba=+b.dataset.t;desenharAdm();return}
-  if(b.dataset.r){
-    if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para apagar';return}
-    ranking.splice(+b.dataset.r,1);gravar('ranking',ranking);
+  if(x==='entrar'){entrar();return}
+  if(!souDonoAgora)return;
+  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();return}
+  if(D.sl){mudar(D.sl,'selo');return}
+  if(D.cr){mudar(D.cr,'cor');return}
+  if(D.novo){criarCodigos(+D.novo);return}
+  if(D.ap){
+    if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
+    db.collection('jogadores').doc(D.ap).delete().then(lerRanking,falhou);return;
   }else if(x==='fichas')darMais(Math.floor(+$('qtd').value)||0);
   else if(x==='vel')ADM.vel=ADM.vel===1?1.5:ADM.vel===1.5?.5:1;
   else ADM[x]=!ADM[x];
