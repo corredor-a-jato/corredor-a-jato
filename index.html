@@ -886,6 +886,7 @@ $('painel').onclick=e=>{
   if(b.dataset.rol){const l=[...Object.keys(RASTROS).filter(k=>premios()[k]),''];gravar('rastroSel',l[(l.indexOf(rastroAtual())+1)%l.length]);pintarRastro();painel(4);return}
   if(b.dataset.mapa){gravar('mapa',{cidade:'natal',natal:'ano',ano:'cidade'}[MAPA]||'cidade');location.reload();return}
   if(b.dataset.login){entrar();return}
+  if(b.dataset.sair){sair();return}
   if(b.dataset.meu){const y0=$('painel').scrollTop;gravar(b.dataset.meu,+b.dataset.v);sincronizar();tela('menu');$('painel').scrollTop=y0;return}
   if(b.dataset.o==='c'){resgatar();return}
   if(b.dataset.m){
@@ -1049,13 +1050,15 @@ function lerRanking(){
   db.collection('jogadores').orderBy('t','desc').limit(50).get().then(q=>{lista=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou);
 }
 function painelOnline(p){
-  p.innerHTML=(!db?'<p>Ranking online sem conexão. Abra o jogo pelo link.</p>':(usuario?'':'<button class="op" data-login="1">Entrar com Google para participar</button>')
+  p.innerHTML=(!db?'<p>Ranking online sem conexão. Abra o jogo pelo link.</p>':(usuario?`<p>Conta: ${esc(usuario.email)}</p><button class="op" data-sair="1">Sair da conta</button>`:'<button class="op" data-login="1">Entrar com Google para participar</button>')
     +'<ol id="online">'+lista.map(d=>`<li>${etiqueta(d)} <b>${relogio(+d.t)}</b></li>`).join('')+'</ol>'+(lista.length?'':'<p>Ninguém no ranking ainda</p>'))+(aviso_?`<p>${esc(aviso_)}</p>`:'');
 }
 function entrar(){
   if(!auth){aviso_='Abra o jogo pelo link, no Chrome.';atualizaTelas();return}
-  aviso_='';auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(falhou);
+  aviso_='';const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});
+  auth.signInWithPopup(g).catch(falhou);
 }
+function sair(){aviso_='';auth.signOut().catch(falhou)}
 function enviarOnline(seg){
   if(!db||!usuario||!(seg>0)||seg>=36000)return;
   if(meuDoc&&meuDoc.t>=seg)return;
@@ -1156,7 +1159,9 @@ if(window.firebase){
       try{meuDoc=(await db.collection('jogadores').doc(u.uid).get()).data()||null}catch(e){}
       gravar('souDono',souDonoAgora);
       if(!souDonoAgora)await entrarConvidado();
-      if(ranking[0])enviarOnline(+ranking[0].t);
+      const dona=ler('contaRanking','');
+      if(!dona){gravar('contaRanking',u.uid);if(ranking[0])enviarOnline(+ranking[0].t)}
+      else if(dona===u.uid&&ranking[0])enviarOnline(+ranking[0].t);
       sincronizar();
     }else gravar('souDono',false);
     lerRanking();atualizaTelas();
@@ -1297,7 +1302,7 @@ function desenharAdm(){
     return;
   }
   if(!souDonoAgora){
-    tela_('',`<p>${aviso_||(usuario?'Essa conta não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>`);
+    tela_('',`<p>${aviso_||(usuario?'Essa conta não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>${usuario?'<button class="linha" data-x="sair">Sair da conta</button>':''}`);
     return;
   }
   const carta=(x,nome,valor,on)=>`<button class="carta${on?' on':''}" data-x="${x}">${nome}<b>${valor}</b></button>`;
@@ -1317,6 +1322,7 @@ adm.onclick=e=>{
   const x=b.dataset.x,D=b.dataset;
   if(x==='fechar'){adm.hidden=true;tela('menu');return}
   if(x==='entrar'){entrar();return}
+  if(x==='sair'){sair();return}
   if(D.copia){copiar(b,D.copia.split(' ').join('\n'));return}
   if(D.um){b.disabled=true;criarUm(+D.um);return}
   if(!souDonoAgora)return;
