@@ -1158,6 +1158,10 @@ if(window.firebase){
       try{await db.doc('config/dono').get();souDonoAgora=true}catch(e){}
       try{meuDoc=(await db.collection('jogadores').doc(u.uid).get()).data()||null}catch(e){}
       gravar('souDono',souDonoAgora);
+      // cada conta usa o próprio nome
+      const antes=ler('contaNome',ler('contaRanking',''));
+      if(antes&&antes!==u.uid){apelido=meuDoc?.nome||'';gravar('nome',apelido);$('nome').value=apelido}
+      gravar('contaNome',u.uid);
       if(!souDonoAgora)await entrarConvidado();
       const dona=ler('contaRanking','');
       if(!dona){gravar('contaRanking',u.uid);if(ranking[0])enviarOnline(+ranking[0].t)}
@@ -1168,6 +1172,12 @@ if(window.firebase){
   });
 }
 pintarRastro();
+// mudou o nome: atualiza também no ranking online
+$('nome').addEventListener('change',()=>{
+  const nome=apelido.trim().slice(0,12);
+  if(!db||!usuario||!meuDoc||!nome)return;
+  db.collection('jogadores').doc(usuario.uid).set({nome},{merge:true}).then(()=>{meuDoc.nome=nome;lerRanking()},falhou);
+});
 tela('menu');painel(0);
 $('abas').addEventListener('click',e=>{if(e.target.closest('button')?.dataset.a==='1')lerRanking()});
 for(const [tipo,n] of Object.entries({baixa:5,alta:5,trem:6,rampa:4,vindo:2}))for(let k=0;k<n;k++)reserva[tipo].push(criar(tipo));
