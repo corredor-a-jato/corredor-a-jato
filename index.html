@@ -1033,11 +1033,11 @@ function abrirRoleta(id){
   };
 }
 /* ===== ONLINE (Firebase) ===== */
-var db=null,auth=null,usuario=null,souDonoAgora=false,meuDoc=null,lista=[],codigos=[],aviso_='';
+var conv=null,equipe=[],seloNovo=0,db=null,auth=null,usuario=null,souDonoAgora=false,meuDoc=null,lista=[],codigos=[],aviso_='';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function etiqueta(d){
   const nome=esc(d.nome),sl=SELOS[d.selo];
-  return (CORES_NOME[d.cor]?`<span class="nome c${+d.cor}">${nome}</span>`:nome)+(sl?sl[1]:'')+(d.dono?'<span class="cargo">Dono</span>':'');
+  return (CORES_NOME[d.cor]?`<span class="nome c${+d.cor}">${nome}</span>`:nome)+(sl?sl[1]:'')+(d.dono?'<span class="cargo">Dono</span>':d.adm?'<span class="cargo">ADM</span>':'');
 }
 function falhou(e){aviso_='Falhou: '+(e.code||e.message);atualizaTelas()}
 function atualizaTelas(){
@@ -1060,7 +1060,7 @@ function enviarOnline(seg){
   if(!db||!usuario||!(seg>0)||seg>=36000)return;
   if(meuDoc&&meuDoc.t>=seg)return;
   const d={nome:(apelido||'Jogador').slice(0,12),t:Math.round(seg*100)/100};
-  db.collection('jogadores').doc(usuario.uid).set(d,{merge:true}).then(()=>{meuDoc={...meuDoc,...d};lerRanking()},falhou);
+  db.collection('jogadores').doc(usuario.uid).set(d,{merge:true}).then(()=>{const primeiro=!meuDoc;meuDoc={...meuDoc,...d};lerRanking();if(primeiro)marcarConvidado()},falhou);
 }
 function sincronizar(){
   if(!db||!souDonoAgora||!meuDoc)return;
@@ -1072,7 +1072,7 @@ function mudar(id,campo){
   let v=(d[campo]??-1)+1;if(v>=max)v=-1;
   db.collection('jogadores').doc(id).update({[campo]:v}).then(lerRanking,falhou);
 }
-function lerCodigos(){db.collection('codigos').get().then(q=>{codigos=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou)}
+function lerCodigos(){(souDonoAgora?db.collection('codigos'):db.collection('codigos').where('de','==',usuario.email)).get().then(q=>{codigos=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou)}
 function criarCodigos(skin){
   const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',lote=db.batch();
   for(let n=0;n<3;n++){
@@ -1080,6 +1080,51 @@ function criarCodigos(skin){
     lote.set(db.collection('codigos').doc(c),{skin,usado:false});
   }
   lote.commit().then(lerCodigos,falhou);
+}
+const MAX_ADM=20;
+function copiar(b,txt){
+  const reserva_=()=>{const c=document.createElement('textarea');c.value=txt;document.body.appendChild(c);c.select();
+    b.textContent=document.execCommand('copy')?'Copiado!':'Não deu para copiar';c.remove()};
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>b.textContent='Copiado!',reserva_);else reserva_();
+}
+function novoCodigo(){
+  const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return 'CJ'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>abc[b%32]).join('');
+}
+// o ADM convidado cria um código por vez, e o contador sobe junto (as regras exigem)
+function criarUm(skin){
+  const c=novoCodigo(),email=usuario.email,n=(conv.criados||0)+1,lote=db.batch();
+  lote.update(db.collection('admins').doc(email),{criados:n,ultimo:c});
+  lote.set(db.collection('codigos').doc(c),{skin,usado:false,de:email});
+  lote.commit().then(()=>{conv.criados=n;aviso_='';lerCodigos()},falhou);
+}
+function lerEquipe(){db.collection('admins').get().then(q=>{equipe=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou)}
+function addAdm(email){
+  aviso_='';
+  if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)){aviso_='E-mail inválido';desenharAdm();return}
+  db.collection('admins').doc(email).set({selo:seloNovo},{merge:true}).then(lerEquipe,falhou);
+}
+function removerAdm(email){
+  const uid=equipe.find(a=>a.id===email)?.uid;
+  db.collection('admins').doc(email).delete().then(()=>{
+    if(uid)db.collection('jogadores').doc(uid).update({adm:false,selo:-1}).catch(()=>{});
+    lerEquipe();
+  },falhou);
+}
+async function entrarConvidado(){
+  try{
+    const ref=db.collection('admins').doc(usuario.email),d=await ref.get();
+    if(!d.exists)return;
+    conv=d.data();
+    if(conv.uid!==usuario.uid)await ref.update({uid:usuario.uid});
+    marcarConvidado();lerCodigos();
+  }catch(e){}
+}
+// selo e etiqueta ADM no ranking (só depois que ele já tem um tempo lá)
+function marcarConvidado(){
+  if(!conv||!meuDoc)return;
+  const d={adm:true,selo:conv.selo};
+  db.collection('jogadores').doc(usuario.uid).update(d).then(()=>{meuDoc={...meuDoc,...d};lerRanking()},falhou);
 }
 function resgatarOnline(c){
   const fim=m=>{msgCodigo=m;painel(3)};
@@ -1104,12 +1149,13 @@ if(window.firebase){
   firebase.initializeApp({apiKey:'AIzaSyD2mOvJhJHTi11gf4xF8ocN0nhPFk_HMhk',authDomain:'corredo-a-jato.firebaseapp.com',projectId:'corredo-a-jato',appId:'1:144407636373:web:6c84451b9f76d70cb06e9c'});
   auth=firebase.auth();db=firebase.firestore();
   auth.onAuthStateChanged(async u=>{
-    usuario=u;souDonoAgora=false;meuDoc=null;
+    usuario=u;souDonoAgora=false;meuDoc=null;conv=null;codigos=[];
     if(u){
       // as regras só deixam o dono ler este documento
       try{await db.doc('config/dono').get();souDonoAgora=true}catch(e){}
       try{meuDoc=(await db.collection('jogadores').doc(u.uid).get()).data()||null}catch(e){}
       gravar('souDono',souDonoAgora);
+      if(!souDonoAgora)await entrarConvidado();
       if(ranking[0])enviarOnline(+ranking[0].t);
       sincronizar();
     }else gravar('souDono',false);
@@ -1241,11 +1287,17 @@ document.querySelector('#menu h1').onclick=()=>{
   if(toques>=5){toques=0;adm.hidden=false;desenharAdm()}
 };
 let admAba=0;
+function listaCodigos(){return (codigos.some(k=>!k.usado)?`<button class="linha" data-copia="${codigos.filter(k=>!k.usado).map(k=>esc(k.id)).join(' ')}">Copiar todos os livres</button>`:'')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}${k.usado?'':`<br><button data-copia="${esc(k.id)}">Copiar</button>`}</div>`).join('')}
 function desenharAdm(){
   const c=$('admcx');
   const tela_=(abas,pag)=>c.innerHTML=`<h2>Painel ADM</h2><div id="admbase">${abas}<div id="admpag">${pag}</div><button class="grande" data-x="fechar">Voltar ao jogo</button></div>`;
+  if(!souDonoAgora&&conv){
+    const n=conv.criados||0;
+    tela_('',`<p>Você criou <b>${n}</b> de ${MAX_ADM} códigos</p>`+(n<MAX_ADM?[11,12,3].map(i=>`<button class="linha" data-um="${i}">Criar 1 da skin ${HEROIS[i].nome}</button>`).join(''):'')+listaCodigos()+(aviso_?`<p>${esc(aviso_)}</p>`:''));
+    return;
+  }
   if(!souDonoAgora){
-    tela_('',`<p>${aviso_||(usuario?'Essa conta não é a do dono.':'Entre com a conta Google do dono.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>`);
+    tela_('',`<p>${aviso_||(usuario?'Essa conta não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>`);
     return;
   }
   const carta=(x,nome,valor,on)=>`<button class="carta${on?' on':''}" data-x="${x}">${nome}<b>${valor}</b></button>`;
@@ -1254,30 +1306,31 @@ function desenharAdm(){
     '<p>Testes não valem para o ranking, só o Sem moedas vale</p><div class="grade">'+liga('inv','Não bater')+liga('sem','Sem obstáculos')+liga('semMoeda','Sem moedas (difícil)')+carta('vel','Velocidade',ADM.vel+'x',ADM.vel!==1)+'</div>',
     '<p>Libera personagens e moedas só para testar</p><div class="grade">'+liga('skins','Liberar tudo')+'</div>',
     '<p>Toque no selo ou na cor para trocar</p>'+(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}<br><button data-sl="${esc(d.id)}">Selo: ${SELOS[d.selo]?.[0]||'nenhum'}</button><button data-cr="${esc(d.id)}">Cor: ${CORES_NOME[d.cor]||'normal'}</button><button data-ap="${esc(d.id)}">Apagar</button></div>`).join('')||'<p>Ranking vazio</p>'),
-    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+(codigos.some(k=>!k.usado)?`<button class="linha" data-copia="${codigos.filter(k=>!k.usado).map(k=>esc(k.id)).join(' ')}">Copiar todos os livres</button>`:'')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}${k.usado?'':`<br><button data-copia="${esc(k.id)}">Copiar</button>`}</div>`).join(''),
-    `<p>Você tem <b>${ler('fichas',0)}</b> de ${MAX_FICHAS} fichas</p><input id="qtd" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas?" aria-label="Quantidade de fichas"><button class="linha" data-x="fichas">Adicionar</button>`
+    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+listaCodigos(),
+    `<p>Você tem <b>${ler('fichas',0)}</b> de ${MAX_FICHAS} fichas</p><input id="qtd" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas?" aria-label="Quantidade de fichas"><button class="linha" data-x="fichas">Adicionar</button>`,
+    `<p>E-mail Google da pessoa</p><input id="email" class="linha" type="email" placeholder="nome@gmail.com" aria-label="E-mail"><button class="linha" data-sn="1">Selo dele: ${SELOS[seloNovo][0]}</button><button class="linha" data-add="1">Adicionar ADM</button>`+equipe.map(a=>`<div class="linha">${esc(a.id)}<br>${SELOS[a.selo]?.[0]} · ${a.criados||0} códigos<br><button data-rem="${esc(a.id)}">Remover</button></div>`).join('')+(aviso_?`<p>${esc(aviso_)}</p>`:'')
   ];
-  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
+  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas','Equipe'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
 }
 adm.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const x=b.dataset.x,D=b.dataset;
   if(x==='fechar'){adm.hidden=true;tela('menu');return}
   if(x==='entrar'){entrar();return}
+  if(D.copia){copiar(b,D.copia.split(' ').join('\n'));return}
+  if(D.um){b.disabled=true;criarUm(+D.um);return}
   if(!souDonoAgora)return;
-  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();return}
+  if(D.sn){const e=$('email').value;seloNovo=(seloNovo+1)%SELOS.length;desenharAdm();$('email').value=e;return}
+  if(D.add){addAdm($('email').value.trim().toLowerCase());return}
+  if(D.rem){
+    if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
+    removerAdm(D.rem);return;
+  }
+  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();if(admAba===5)lerEquipe();return}
   if(D.sl){mudar(D.sl,'selo');return}
   if(D.cr){mudar(D.cr,'cor');return}
   if(D.novo){criarCodigos(+D.novo);return}
-  if(D.copia){
-    const txt=D.copia.split(' ').join('\n');
-    navigator.clipboard.writeText(txt).then(()=>b.textContent='Copiado!',()=>{
-      // navegador sem permissão: copia por um campo temporário
-      const c=document.createElement('textarea');c.value=txt;document.body.appendChild(c);c.select();
-      b.textContent=document.execCommand('copy')?'Copiado!':'Não deu para copiar';c.remove();
-    });
-    return;
-  }
+  
   if(D.ap){
     if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
     db.collection('jogadores').doc(D.ap).delete().then(lerRanking,falhou);return;
