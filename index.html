@@ -1206,6 +1206,9 @@ const perseg=grupo(scene), motoC=grupo(perseg), dogC=grupo(perseg), rodas=[];
     pelo(.08,.14,.09,CLA,s*.32,1.71,-.02)}
   pelo(.12,.16,.02,CLA,0,1.81,-.32);pelo(.28,.04,.22,CL2,.05,1.9,-.04);q(dogC,.13,.13,.13,CLA,0,1.45,.55);
   q(dogC,.1,.11,.04,OURO,0,1.33,-.14);
+  // camisa rubro-negra do caramelo
+  for(let i=0;i<5;i++)q(dogC,.54,.092,.47,i%2?K:V,0,.976+i*.092,.13);
+  for(const s of[-1,1])q(dogC,.19,.19,.22,V,s*.29,1.18,-.07);
   fundir(dogC);
 }
 perseg.scale.setScalar(.72);perseg.visible=false;
