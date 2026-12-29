@@ -740,7 +740,7 @@ function tela(t){
 function bater(){
   if(!vivo||ADM.inv)return;
   const novo=!teste&&tempo>(ranking[0]?.t||0);salvarRank(dist|0);salvarMoedas();contarMissoes();som('batida');if(novo){som('recorde');window.soltarFogos?.()}
-  $('total').textContent='Seu tempo: '+relogio(tempo)+(novo?'\nNovo recorde!':'\nRecorde: '+relogio(ranking[0]?.t||0))+(nMoedas?'\nMoedas nesta corrida: '+nMoedas:'')+(teste?'\nCorrida de teste (não vale)':'')+msgMissao;
+  $('total').textContent='Seu tempo: '+relogio(tempo)+(novo?'\nVocê ultrapassou o recorde!':'\nRecorde: '+relogio(ranking[0]?.t||0))+(nMoedas?'\nMoedas nesta corrida: '+nMoedas:'')+(teste?'\nCorrida de teste (não vale)':'')+msgMissao;
   $('aviso').hidden=true;tela('fim');pegarCaramelo();
 }
 const irMenu=()=>{reiniciar();tela('menu')};
@@ -1534,7 +1534,7 @@ function minutos(i){return [0,1,5,8,11,14,17,20,23,26,30][i]}
 let melhor=Math.max(ler('melhorTempo',0),ranking[0]?.t||0),fimAviso;
 gravar('melhorTempo',melhor);
 // códigos embaralhados (o texto de cada um não fica no arquivo)
-const CODIGOS={4091154143:{skin:12},2837961547:{skin:12},2280798291:{skin:12},1805082656:{skin:12},1009492058:{skin:12},2527332858:{skin:11},646821164:{skin:11},1073269850:{skin:11},774137426:{skin:11},3130027739:{skin:11}};
+const CODIGOS={137948751:{skin:20},2939411402:{skin:19},3679474657:{skin:21},665138342:{skin:22},2698526978:{skin:13},4091154143:{skin:12},2837961547:{skin:12},2280798291:{skin:12},1805082656:{skin:12},1009492058:{skin:12},2527332858:{skin:11},646821164:{skin:11},1073269850:{skin:11},774137426:{skin:11},3130027739:{skin:11}};
 // códigos desativados: só valem para quem já tinha resgatado
 const ANTIGOS={2739336267:{skin:4},2163755690:{skin:11},1098588244:{moeda:1}};
 function embaralha(c){let v=2166136261;for(const x of c)v=Math.imul(v^x.charCodeAt(0),16777619);return v>>>0}
@@ -1553,7 +1553,7 @@ let resgatados=ler('resgatados',[]),moedaSkin=ler('moedaSkin',0),msgCodigo='';
 const ganhou=(tipo,i)=>resgatados.some(c=>{const k=embaralha(c);return (CODIGOS[k]||ANTIGOS[k])?.[tipo]===i});
 const temMoeda=i=>ADM.skins||(i===2&&!!premios().r)||(i===3&&!!premios().e)||i===0||ganhou('moeda',i);
 if(!MOEDAS[moedaSkin]||!temMoeda(moedaSkin))moedaSkin=0;
-function liberada(i){return ADM.skins||(i===13&&ler('diasLogin',[]).length>=2)||i===14||(i>=19&&i<=22)||((i===15||i===16)&&!!ler('logou',false))||(i===17&&!!ler('natal17',false))||(i===18&&ler('moedasNatal',0)>=300)||ler('online',[]).includes(i)||(i===3&&!!premios().a)||(i===12&&!!premios().x)||(i===11&&!!premios().f)||melhor>=minutos(i)*60||ganhou('skin',i)}
+function liberada(i){return ADM.skins||(i===13&&ler('diasLogin',[]).length>=2)||i===14||((i===15||i===16)&&!!ler('logou',false))||(i===17&&!!ler('natal17',false))||(i===18&&ler('moedasNatal',0)>=300)||ler('online',[]).includes(i)||(i===3&&!!premios().a)||(i===12&&!!premios().x)||(i===11&&!!premios().f)||melhor>=minutos(i)*60||ganhou('skin',i)}
 function resgatar(){
   const c=$('codigo').value.replace(/\s+/g,'').toUpperCase();
   // códigos secretos de teste do dono
@@ -1586,9 +1586,7 @@ function conferirSkins(){
   const n=HEROIS.findIndex((h,i)=>minutos(i)*60>melhor&&minutos(i)*60<=tempo);
   melhor=tempo;
   if(n<0)return;
-  gravar('melhorTempo',melhor);som('recorde');festejar(n);
-  $('aviso').textContent='Skin liberada: '+HEROIS[n].nome+'!';$('aviso').hidden=false;
-  clearTimeout(fimAviso);fimAviso=setTimeout(()=>$('aviso').hidden=true,3000);
+  gravar('melhorTempo',melhor);festejar(n);
 }
 if(!liberada(heroi))heroi=0;
 vestir(heroi);
@@ -1611,9 +1609,7 @@ function darFichas(){
   if(!bonus&&tempo>recAntes){bonus=true;n++}
   if(!n)return;
   if(ler('fichas',0)>=MAX_FICHAS)return;
-  darMais(n);som('recorde');
-  $('aviso').textContent='+'+n+' Ficha a Jato!';$('aviso').hidden=false;
-  clearTimeout(fimAviso);fimAviso=setTimeout(()=>$('aviso').hidden=true,3000);
+  darMais(n);msgMissao+='\n+'+n+' Ficha a Jato!';
 }
 const ico=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const gema=(c,d)=>ico(`<path d="${d}" fill="${c}" stroke="#10204a" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 9h8l-4 9z" fill="#fff6"/>`);
@@ -1670,7 +1666,7 @@ function abrirRoleta(id){
   };
 }
 /* ===== ONLINE (Firebase) ===== */
-var conv=null,equipe=[],seloNovo=0,db=null,auth=null,usuario=null,souDonoAgora=false,meuDoc=null,lista=[],codigos=[],aviso_='';
+var conv=null,equipe=[],seloNovo=0,db=null,auth=null,usuario=null,souDonoAgora=false,donos=[],contas=[],perfis={},usado={fichas:0,skins:0},busca='',qtdDar='',skinDar=0,pararPresente=null,meuDoc=null,lista=[],codigos=[],aviso_='';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function etiqueta(d){
   const nome=esc(d.nome),sl=SELOS[d.selo];
@@ -1757,11 +1753,76 @@ function criarUm(skin){
   lote.set(db.collection('codigos').doc(c),{skin,usado:false,de:email});
   lote.commit().then(()=>{conv.criados=n;aviso_='';lerCodigos()},falhou);
 }
-function lerEquipe(){db.collection('admins').get().then(q=>{equipe=q.docs.map(d=>({...d.data(),id:d.id}));atualizaTelas()},falhou)}
-function addAdm(email){
-  aviso_='';
-  if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)){aviso_='E-mail inválido';desenharAdm();return}
-  db.collection('admins').doc(email).set({selo:seloNovo},{merge:true}).then(lerEquipe,falhou);
+function lerEquipe(){
+  const docs=q=>q.docs.map(d=>({...d.data(),id:d.id}));
+  const ordenar=l=>l.sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||'')));
+  // ADM convidado só vê os nomes; e-mails e equipe são do dono
+  db.collection(souDonoAgora?'contas':'nomes').get().then(q=>{contas=ordenar(docs(q));atualizaTelas()},falhou);
+  if(!souDonoAgora){
+    db.collection('limites').doc(usuario.email).get().then(q=>{usado={fichas:0,skins:0,...q.data()};atualizaTelas()},falhou);
+    return;
+  }
+  db.collection('admins').get().then(q=>{equipe=docs(q);atualizaTelas()},falhou);
+  db.collection('jogadores').get().then(q=>{perfis=Object.fromEntries(docs(q).map(d=>[d.id,d]));donos=Object.values(perfis).filter(d=>d.dono);atualizaTelas()},falhou);
+}
+// mostra todos os verificados e cores: só um de cada fica ligado por conta
+function opcoes(d){
+  const bt=(campo,v,nome)=>{const on=(d[campo]??-1)===v;return `<button data-por="${esc(d.id)}" data-campo="${campo}" data-v="${v}"${on?' style="background:#ffc928"':''}>${on?'✔ ':''}${nome}</button>`};
+  return '<div>Verificado:<br>'+SELOS.map((x,i)=>bt('selo',i,x[0])).join('')+bt('selo',-1,'Nenhum')+'</div><div>Cor do nome:<br>'+CORES_NOME.map((x,i)=>bt('cor',i,x)).join('')+bt('cor',-1,'Normal')+'</div>';
+}
+function listaContas(){
+  const chave=busca.trim().toLowerCase();
+  return contas.filter(c=>String(c.nome||'Jogador').toLowerCase().includes(chave)).map(c=>{
+    const id=esc(c.id),p=perfis[c.id];
+    const dono=souDonoAgora?(p?opcoes({...p,id:c.id}):'<div>Verificado e cor: só depois que marcar um tempo no ranking</div>')+`<button data-dar="${id}">Dar ADM</button>`:'';
+    return `<div class="linha">${esc(c.nome||'Jogador')}${c.email?`<br><small>${esc(c.email)}</small>`:''}<br><button data-df="${id}">Dar fichas</button><button data-ds="${id}">Dar skin</button>${dono}</div>`;
+  }).join('')||'<p>Nenhum jogador encontrado</p>';
+}
+// presente fica guardado até o jogador abrir o jogo
+// limites do ADM convidado (os mesmos números estão nas regras do Firebase)
+const LIM_VEZ=10,LIM_FICHAS=100,LIM_SKINS=5;
+function presentear(id,n,skin,msg){
+  const F=firebase.firestore.FieldValue,dados=n?{fichas:F.increment(n)}:{skins:F.arrayUnion(skin)},s=n?0:1;
+  const lote=db.batch();
+  if(!souDonoAgora){
+    if(usado.fichas+n>LIM_FICHAS||usado.skins+s>LIM_SKINS){aviso_='Você chegou no seu limite';desenharAdm();return}
+    lote.set(db.collection('limites').doc(usuario.email),{fichas:F.increment(n),skins:F.increment(s),ultimo:id},{merge:true});
+  }
+  lote.set(db.collection('presentes').doc(id),dados,{merge:true});
+  lote.commit().then(()=>{if(!souDonoAgora){usado.fichas+=n;usado.skins+=s}aviso_=msg;atualizaTelas()},falhou);
+}
+function receberPresentes(uid){
+  const ref=db.collection('presentes').doc(uid);
+  return ref.onSnapshot(q=>{
+    if(!q.exists)return;
+    db.runTransaction(async tx=>{
+      const d=await tx.get(ref);
+      if(!d.exists)return null;
+      tx.delete(ref);return d.data();
+    }).then(g=>{
+      if(!g)return;
+      if(g.fichas>0){darMais(Math.floor(g.fichas));faixaNaTela('🎁 Você ganhou\n'+Math.floor(g.fichas)+' fichas!')}
+      for(const i of g.skins||[]){
+        if(!HEROIS[i])continue;
+        if(!ler('online',[]).includes(i))gravar('online',[...ler('online',[]),i]);
+        festejar(i);
+      }
+      if(menu){painel(aba);mostrarPremio()}
+    }).catch(()=>{});
+  },()=>{});
+}
+// o nome só serve para achar o jogador: o ADM fica preso à conta Google dele
+async function darAdm(id){
+  try{
+    const conta=(await db.collection('contas').doc(id).get()).data();
+    if(!conta){aviso_='Peça para ele abrir o jogo atualizado e entrar com o Google, depois tente de novo';atualizaTelas();return}
+    await db.collection('admins').doc(conta.email).set({uid:id},{merge:true});
+    if(perfis[id])await db.collection('jogadores').doc(id).update({adm:true});
+    aviso_='ADM entregue!';lerRanking();lerEquipe();
+  }catch(e){falhou(e)}
+}
+function tirarDono(id){
+  db.collection('jogadores').doc(id).update({dono:false,selo:-1}).then(()=>{aviso_='';lerRanking();lerEquipe()},falhou);
 }
 function removerAdm(email){
   const uid=equipe.find(a=>a.id===email)?.uid;
@@ -1782,7 +1843,7 @@ async function entrarConvidado(){
 // selo e etiqueta ADM no ranking (só depois que ele já tem um tempo lá)
 function marcarConvidado(){
   if(!conv||!meuDoc)return;
-  const d={adm:true,selo:conv.selo};
+  const d={adm:true};
   db.collection('jogadores').doc(usuario.uid).update(d).then(()=>{meuDoc={...meuDoc,...d};lerRanking()},falhou);
 }
 function resgatarOnline(c){
@@ -1808,6 +1869,7 @@ if(window.firebase){
   firebase.initializeApp({apiKey:'AIzaSyD2mOvJhJHTi11gf4xF8ocN0nhPFk_HMhk',authDomain:'corredo-a-jato.firebaseapp.com',projectId:'corredo-a-jato',appId:'1:144407636373:web:6c84451b9f76d70cb06e9c'});
   auth=firebase.auth();db=firebase.firestore();
   auth.onAuthStateChanged(async u=>{
+    if(pararPresente){pararPresente();pararPresente=null}
     usuario=u;souDonoAgora=false;meuDoc=null;conv=null;codigos=[];
     dispatchEvent(new CustomEvent('conta',{detail:!!u}));
     if(u){
@@ -1828,6 +1890,10 @@ if(window.firebase){
       const antes=ler('contaNome',ler('contaRanking',''));
       if(antes&&antes!==u.uid){apelido=meuDoc?.nome||'';gravar('nome',apelido);$('nome').value=apelido}
       gravar('contaNome',u.uid);
+      // guarda o e-mail desta conta num lugar que só o dono lê
+      db.collection('contas').doc(u.uid).set({email:(u.email||'').toLowerCase(),nome:(meuDoc?.nome||apelido||'Jogador').slice(0,12)}).catch(()=>{});
+      db.collection('nomes').doc(u.uid).set({nome:(meuDoc?.nome||apelido||'Jogador').slice(0,12)}).catch(()=>{});
+      pararPresente=receberPresentes(u.uid);
       if(!souDonoAgora)await entrarConvidado();
       const dona=ler('contaRanking','');
       if(!dona){gravar('contaRanking',u.uid);if(ranking[0])enviarOnline(+ranking[0].t,ranking[0].s)}
@@ -1838,6 +1904,10 @@ if(window.firebase){
   });
 }
 pintarRastro();
+$('nome').addEventListener('change',()=>{
+  const nome=apelido.trim().slice(0,12);
+  if(db&&usuario&&nome){db.collection('contas').doc(usuario.uid).set({nome},{merge:true}).catch(()=>{});db.collection('nomes').doc(usuario.uid).set({nome}).catch(()=>{})}
+});
 // mudou o nome: atualiza também no ranking online
 $('nome').addEventListener('change',()=>{
   const nome=apelido.trim().slice(0,12);
@@ -2278,31 +2348,43 @@ document.querySelector('#menu h1').onclick=()=>{
   if(toques>=5){toques=0;adm.hidden=false;desenharAdm()}
 };
 let admAba=0;
-function listaCodigos(){return (codigos.some(k=>!k.usado)?`<button class="linha" data-copia="${codigos.filter(k=>!k.usado).map(k=>esc(k.id)).join(' ')}">Copiar todos os livres</button>`:'')+codigos.map(k=>`<div class="linha">${esc(k.id)} · ${HEROIS[k.skin]?.nome} · ${k.usado?'usado':'livre'}${k.usado?'':`<br><button data-copia="${esc(k.id)}">Copiar</button>`}</div>`).join('')}
+// uma abinha para cada skin que tem código
+const SKINS_COD=['Noel','Ano Novo','Atleta','Zé Pilintra','Ronaldo Noel','Neymar Noel','Bolsonaro','Lula'];
+let abaCod=0;
+const skinCod=()=>HEROIS.findIndex(h=>h.nome===SKINS_COD[abaCod]);
+function abasCodigos(){
+  return '<div>'+SKINS_COD.map((n,i)=>`<button data-cod="${i}" style="margin:3px;padding:8px 10px;border-radius:10px${i===abaCod?';background:#ffc928':''}">${n}</button>`).join('')+'</div>';
+}
+function listaCodigos(){
+  const meus=codigos.filter(k=>k.skin===skinCod()),livres=meus.filter(k=>!k.usado);
+  return (livres.length?`<button class="linha" data-copia="${livres.map(k=>esc(k.id)).join(' ')}">Copiar todos os livres de ${SKINS_COD[abaCod]}</button>`:'')+(meus.map(k=>`<div class="linha">${esc(k.id)} · ${k.usado?'usado':'livre'}${k.usado?'':`<br><button data-copia="${esc(k.id)}">Copiar</button>`}</div>`).join('')||'<p>Nenhum código dessa skin ainda</p>');
+}
 function desenharAdm(){
   const c=$('admcx');
   const tela_=(abas,pag)=>c.innerHTML=`<h2>Painel ADM</h2><div id="admbase">${abas}<div id="admpag">${pag}</div><button class="grande" data-x="fechar">Voltar ao jogo</button></div>`;
-  if(!souDonoAgora&&conv){
-    const n=conv.criados||0;
-    tela_('',`<p>Você criou <b>${n}</b> de ${MAX_ADM} códigos</p>`+(n<MAX_ADM?[11,12,3].map(i=>`<button class="linha" data-um="${i}">Criar 1 da skin ${HEROIS[i].nome}</button>`).join(''):'')+listaCodigos()+(aviso_?`<p>${esc(aviso_)}</p>`:''));
-    return;
-  }
-  if(!souDonoAgora){
+  if(!souDonoAgora&&!conv){
     tela_('',`<p>${aviso_||(usuario?'Essa conta não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>${usuario?'<button class="linha" data-x="sair">Sair da conta</button>':''}`);
     return;
   }
+  const dono=souDonoAgora,n=conv?.criados||0;
   const carta=(x,nome,valor,on)=>`<button class="carta${on?' on':''}" data-x="${x}">${nome}<b>${valor}</b></button>`;
   const liga=(x,nome)=>carta(x,nome,ADM[x]?'Ligado':'Desligado',ADM[x]);
   const paginas=[
     '<p>Testes não valem para o ranking, só o Sem moedas vale</p><div class="grade">'+liga('inv','Não bater')+liga('sem','Sem obstáculos')+liga('semMoeda','Sem moedas (difícil)')+carta('vel','Velocidade',ADM.vel+'x',ADM.vel!==1)+'</div>',
     '<p>Libera personagens e moedas só para testar</p><div class="grade">'+liga('skins','Liberar tudo')+'</div>',
-    '<p>Toque no selo ou na cor para trocar</p>'+(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}<br><button data-sl="${esc(d.id)}">Selo: ${SELOS[d.selo]?.[0]||'nenhum'}</button><button data-cr="${esc(d.id)}">Cor: ${CORES_NOME[d.cor]||'normal'}</button><button data-ap="${esc(d.id)}">Apagar</button></div>`).join('')||'<p>Ranking vazio</p>'),
-    '<p>Cada código vale uma vez</p>'+[11,12,3].map(i=>`<button class="linha" data-novo="${i}">Criar 3 da skin ${HEROIS[i].nome}</button>`).join('')+listaCodigos(),
+    !dono?(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}</div>`).join('')||'<p>Ranking vazio</p>'):'<p>Escolha um verificado e uma cor</p>'+(lista.map(d=>`<div class="linha">${etiqueta(d)} ${relogio(+d.t)}${opcoes(d)}<button data-ap="${esc(d.id)}">Apagar</button></div>`).join('')||'<p>Ranking vazio</p>'),
+    abasCodigos()+(dono?`<p>Cada código vale uma vez</p><button class="linha" data-novo="${skinCod()}">Criar 3 códigos de ${SKINS_COD[abaCod]}</button>`:`<p>Você criou <b>${n}</b> de ${MAX_ADM} códigos</p>`+(n<MAX_ADM?`<button class="linha" data-um="${skinCod()}">Criar 1 código de ${SKINS_COD[abaCod]}</button>`:''))+listaCodigos()+(aviso_?`<p>${esc(aviso_)}</p>`:''),
     `<p>Você tem <b>${ler('fichas',0)}</b> de ${MAX_FICHAS} fichas</p><input id="qtd" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas?" aria-label="Quantidade de fichas"><button class="linha" data-x="fichas">Adicionar</button>`,
-    `<p>E-mail Google da pessoa</p><input id="email" class="linha" type="email" placeholder="nome@gmail.com" aria-label="E-mail"><button class="linha" data-sn="1">Selo dele: ${SELOS[seloNovo][0]}</button><button class="linha" data-add="1">Adicionar ADM</button>`+equipe.map(a=>`<div class="linha">${esc(a.id)}<br>${SELOS[a.selo]?.[0]} · ${a.criados||0} códigos<br><button data-rem="${esc(a.id)}">Remover</button></div>`).join('')+(aviso_?`<p>${esc(aviso_)}</p>`:'')
+    (dono?'':`<p>Você ainda pode dar <b>${LIM_FICHAS-usado.fichas}</b> fichas (${LIM_VEZ} por vez) e <b>${LIM_SKINS-usado.skins}</b> skins</p>`)+`<input id="busca" class="linha" type="search" placeholder="Pesquisar jogador" aria-label="Pesquisar jogador" value="${esc(busca)}"><input id="qtdDar" class="linha" type="number" inputmode="numeric" min="1" max="${MAX_FICHAS}" placeholder="Quantas fichas dar?" aria-label="Fichas para dar" value="${esc(qtdDar)}"><select id="skinDar" class="linha" aria-label="Skin para dar">${HEROIS.map((h,i)=>`<option value="${i}"${i===skinDar?' selected':''}>Skin: ${h.nome}</option>`).join('')}</select>`+(aviso_?`<p>${esc(aviso_)}</p>`:'')+`<div id="contas">${listaContas()}</div>`+(dono?donos.filter(d=>d.id!==usuario.uid).map(d=>`<div class="linha">${etiqueta(d)}<br><button data-tirar="${esc(d.id)}">Tirar Dono</button></div>`).join('')+(equipe.length?'<p>ADMs</p>':'')+equipe.map(a=>`<div class="linha">${esc(a.id)}<br>${a.criados||0} códigos<br><button data-rem="${esc(a.id)}">Remover</button></div>`).join(''):'')
   ];
-  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas','Equipe'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
+  tela_('<div id="admabas">'+['Testar','Skins','Ranking','Códigos','Fichas','Jogadores'].map((n,i)=>`<button data-t="${i}" class="${i===admAba?'on':''}">${n}</button>`).join('')+'</div>',paginas[admAba]);
 }
+adm.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='busca'){busca=t.value;$('contas').innerHTML=listaContas()}
+  if(t.id==='qtdDar')qtdDar=t.value;
+  if(t.id==='skinDar')skinDar=+t.value;
+});
 adm.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const x=b.dataset.x,D=b.dataset;
@@ -2310,17 +2392,31 @@ adm.onclick=e=>{
   if(x==='entrar'){entrar();return}
   if(x==='sair'){sair();return}
   if(D.copia){copiar(b,D.copia.split(' ').join('\n'));return}
+  if(D.cod){abaCod=+D.cod;aviso_='';desenharAdm();return}
   if(D.um){b.disabled=true;criarUm(+D.um);return}
-  if(!souDonoAgora)return;
-  if(D.sn){const e=$('email').value;seloNovo=(seloNovo+1)%SELOS.length;desenharAdm();$('email').value=e;return}
-  if(D.add){addAdm($('email').value.trim().toLowerCase());return}
+  if(!souDonoAgora&&!conv)return;
+  if(!souDonoAgora&&(D.por||D.dar||D.tirar||D.rem||D.novo||D.ap))return;
+  if(D.por){
+    const v=+D.v;
+    db.collection('jogadores').doc(D.por).update({[D.campo]:v}).then(()=>{if(perfis[D.por])perfis[D.por][D.campo]=v;lerRanking()},falhou);return;
+  }
+  if(D.df){
+    const n=Math.min(MAX_FICHAS,Math.floor(+qtdDar)||0);
+    if(n<1){aviso_='Escreva quantas fichas dar';desenharAdm();return}
+    if(!souDonoAgora&&n>LIM_VEZ){aviso_='No máximo '+LIM_VEZ+' fichas por vez';desenharAdm();return}
+    b.disabled=true;presentear(D.df,n,null,n+' fichas enviadas!');return;
+  }
+  if(D.ds){b.disabled=true;presentear(D.ds,0,skinDar,'Skin enviada: '+HEROIS[skinDar].nome);return}
+  if(D.dar){darAdm(D.dar);return}
+  if(D.tirar){
+    if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
+    tirarDono(D.tirar);return;
+  }
   if(D.rem){
     if(!D.ok){D.ok=1;b.textContent='Toque de novo';return}
     removerAdm(D.rem);return;
   }
-  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();if(admAba===5)lerEquipe();return}
-  if(D.sl){mudar(D.sl,'selo');return}
-  if(D.cr){mudar(D.cr,'cor');return}
+  if(D.t){admAba=+D.t;desenharAdm();if(admAba===3)lerCodigos();if(admAba===2)lerRanking();if(admAba===5){lerEquipe();}return}
   if(D.novo){criarCodigos(+D.novo);return}
   
   if(D.ap){
