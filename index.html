@@ -1831,14 +1831,20 @@ function removerAdm(email){
     lerEquipe();
   },falhou);
 }
-async function entrarConvidado(){
-  try{
-    const ref=db.collection('admins').doc(usuario.email),d=await ref.get();
-    if(!d.exists)return;
-    conv=d.data();
-    if(conv.uid!==usuario.uid)await ref.update({uid:usuario.uid});
-    marcarConvidado();lerCodigos();
-  }catch(e){}
+// fica de olho no ADM desta conta: ativa na hora, sem recarregar e sem precisar de tempo
+let pararAdm=null;
+function entrarConvidado(){
+  const u=usuario,ref=db.collection('admins').doc(u.email);
+  pararAdm=ref.onSnapshot(async d=>{
+    if(usuario!==u)return;
+    if(!d.exists){conv=null;atualizaTelas();return}
+    const novo=!conv;conv=d.data();
+    try{
+      if(conv.uid!==u.uid){await ref.update({uid:u.uid});conv.uid=u.uid}
+      if(novo){aviso_='';marcarConvidado();lerCodigos()}
+    }catch(e){aviso_='Falhou ao ativar o ADM: '+(e.code||e.message)}
+    atualizaTelas();
+  },e=>{aviso_='Falhou ao conferir o ADM: '+(e.code||e.message);atualizaTelas()});
 }
 // selo e etiqueta ADM no ranking (só depois que ele já tem um tempo lá)
 function marcarConvidado(){
@@ -1870,6 +1876,7 @@ if(window.firebase){
   auth=firebase.auth();db=firebase.firestore();
   auth.onAuthStateChanged(async u=>{
     if(pararPresente){pararPresente();pararPresente=null}
+    if(pararAdm){pararAdm();pararAdm=null}
     usuario=u;souDonoAgora=false;meuDoc=null;conv=null;codigos=[];
     dispatchEvent(new CustomEvent('conta',{detail:!!u}));
     if(u){
@@ -1894,7 +1901,7 @@ if(window.firebase){
       db.collection('contas').doc(u.uid).set({email:(u.email||'').toLowerCase(),nome:(meuDoc?.nome||apelido||'Jogador').slice(0,12)}).catch(()=>{});
       db.collection('nomes').doc(u.uid).set({nome:(meuDoc?.nome||apelido||'Jogador').slice(0,12)}).catch(()=>{});
       pararPresente=receberPresentes(u.uid);
-      if(!souDonoAgora)await entrarConvidado();
+      if(!souDonoAgora)entrarConvidado();
       const dona=ler('contaRanking','');
       if(!dona){gravar('contaRanking',u.uid);if(ranking[0])enviarOnline(+ranking[0].t,ranking[0].s)}
       else if(dona===u.uid&&ranking[0])enviarOnline(+ranking[0].t,ranking[0].s);
@@ -2363,7 +2370,7 @@ function desenharAdm(){
   const c=$('admcx');
   const tela_=(abas,pag)=>c.innerHTML=`<h2>Painel ADM</h2><div id="admbase">${abas}<div id="admpag">${pag}</div><button class="grande" data-x="fechar">Voltar ao jogo</button></div>`;
   if(!souDonoAgora&&!conv){
-    tela_('',`<p>${aviso_||(usuario?'Essa conta não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>${usuario?'<button class="linha" data-x="sair">Sair da conta</button>':''}`);
+    tela_('',`<p>${aviso_||(usuario?'Essa conta ('+esc(usuario.email)+') ainda não é ADM.':'Entre com a sua conta Google.')}</p><button class="linha" data-x="entrar">Entrar com Google</button>${usuario?'<button class="linha" data-x="sair">Sair da conta</button>':''}`);
     return;
   }
   const dono=souDonoAgora,n=conv?.criados||0;
@@ -2553,10 +2560,12 @@ button:active{scale:.92;filter:brightness(1.12)}
 @media (prefers-reduced-motion:reduce){#menu *,#parado,#fim *{animation:none!important}}
 </style>
 <style>
-#menu #mroda{position:absolute;left:0;top:24%;bottom:10%;width:62%;touch-action:none}
-#menu #mroda button{position:absolute;left:0;top:50%;display:flex;align-items:center;gap:10px;width:auto;margin:-34px 0 0;padding:0;background:none;border:0;box-shadow:none;color:#fff;font-size:18px;white-space:nowrap;text-shadow:0 2px 0 var(--tinta),0 0 4px var(--tinta);transform-origin:34px 50%;transition:transform .25s cubic-bezier(.2,1.4,.4,1),opacity .25s}
-#mroda i{display:grid;place-items:center;width:68px;height:68px;box-sizing:border-box;border-radius:50%;border:4px solid var(--tinta);box-shadow:0 5px 0 var(--tinta),inset 0 6px 0 #fff5}
-#mroda svg{width:36px;height:36px;fill:#fff;stroke:var(--tinta);stroke-width:1.6;stroke-linejoin:round}
+#menu #mroda{width:100%;max-width:380px;margin:auto auto 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#menu #mroda button{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:10px;background:#fff;color:var(--tinta);border:3px solid var(--tinta);border-radius:18px;box-shadow:0 5px 0 var(--tinta);font-size:16px;text-align:left}
+#menu #mroda button.jogar{grid-column:1/-1;justify-content:center;background:#ff8a1f;color:#fff;font-size:28px;padding:12px}
+#menu #mroda button.larga{grid-column:1/-1;justify-content:center}
+#mroda i{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px}
+#mroda svg{width:26px;height:26px;fill:#fff;stroke:var(--tinta);stroke-width:1.6;stroke-linejoin:round}
 #menu:not(.aberto) #base{display:none}
 #menu.aberto #mroda{display:none}
 #menu.aberto #abas,#menu.aberto #jogar,#menu.aberto:not([data-aba="2"]) #nome{display:none!important}
@@ -2564,7 +2573,7 @@ button:active{scale:.92;filter:brightness(1.12)}
 #base{margin-top:auto}
 #fim:not([hidden]){animation:subir .32s cubic-bezier(.2,1.25,.4,1)}
 @keyframes subir{from{translate:0 80vh}}
-@media (orientation:landscape){#menu #mroda{top:12%;bottom:0;width:45%}}
+@media (orientation:landscape){#menu #mroda{width:340px;margin:0}#menu #mroda button{padding:6px;box-shadow:0 3px 0 var(--tinta)}}
 @media (prefers-reduced-motion:reduce){#fim{animation:none!important}}
 </style>
 <script>
@@ -2574,20 +2583,12 @@ const fechar=document.createElement('button');fechar.id='fechar';fechar.textCont
 fechar.onclick=()=>menu.classList.remove('aberto');
 const ic={j:'M7 4l13 8-13 8Z',0:'M8 3L2 7l3 5 2-1v10h10V11l2 1 3-5-6-4q-4 4-8 0Z',4:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z',1:'M7 3h10v5a5 5 0 0 1-4 5v4h3v4H8v-4h3v-4a5 5 0 0 1-4-5Z',2:'M10 2h4l1 4 4-1 2 4-3 3 3 3-2 4-4-1-1 4h-4l-1-4-4 1-2-4 3-3-3-3 2-4 4 1ZM12 9a3 3 0 1 0 .1 0Z',3:'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z'};
 const cor={j:'#ff8a1f',0:'#ff5d9e',4:'#9a6bff',1:'#ffc928',2:'#39b6ff',3:'#3fd1b0'};
-const itens=[];let pos=0,y0=null,p0=0,moveu=false;
 function item(k,nome,acao){const b=document.createElement('button');
+  b.className=k==='j'?'jogar':k===3||k==='3'?'larga':'';
   b.innerHTML='<i style="background:'+cor[k]+'"><svg viewBox="0 0 24 24"><path d="'+ic[k]+'"/></svg></i><span></span>';b.lastChild.textContent=nome;
-  b.onclick=()=>{if(!moveu){const n=itens.indexOf(b);pos+=dif(n);desenhar();acao()}};roda.appendChild(b);itens.push(b)}
-const dif=n=>{const t=itens.length;return((n-pos)%t+t*1.5)%t-t/2};
-function desenhar(){itens.forEach((b,n)=>{const d=dif(n),m=Math.abs(d),o=m<1.5?1:Math.max(0,1-(m-1.5)*1.1);
-  b.style.transform='translate('+(62-d*d*15)+'px,'+d*92+'px) scale('+(1.18-Math.min(m,3)*.2)+')';b.style.opacity=o;b.style.pointerEvents=o>.2?'auto':'none'})}
+  b.onclick=acao;roda.appendChild(b)}
 item('j','Jogar',()=>{const j=document.getElementById('jogar');if(j)j.click()});
 document.querySelectorAll('#abas button').forEach(a=>item(a.dataset.a in ic?a.dataset.a:'4',a.textContent,()=>{menu.classList.add('aberto');menu.dataset.aba=a.dataset.a;a.click()}));
-roda.addEventListener('pointerdown',e=>{y0=e.clientY;p0=pos;moveu=false});
-addEventListener('pointermove',e=>{if(y0===null)return;const dy=e.clientY-y0;if(Math.abs(dy)>8)moveu=true;if(moveu){pos=p0-dy/92;desenhar()}});
-const soltar=()=>{if(y0===null)return;y0=null;pos=Math.round(pos);desenhar()};
-addEventListener('pointerup',soltar);addEventListener('pointercancel',soltar);
-desenhar();
 })();
 </script>
 <style>
