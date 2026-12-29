@@ -158,6 +158,13 @@ body.cena :is(#menu,#dist,#crono,#dica,#pausa,#aviso,#tag,#login,#perfil){visibi
 #cinema.titulo p{bottom:auto;top:20vh;font-size:52px;line-height:1;color:#ffc928}
 #pular{position:absolute;z-index:1;right:12px;bottom:calc(2vh + env(safe-area-inset-bottom,0px));margin:0;width:auto;padding:8px 18px;border:0;border-radius:14px;background:#fff;color:#10204a;font:16px 'Lilita One',system-ui,sans-serif}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1668ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Corredor a Jato">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
 <div id="cinema"><i></i><p id="legenda" aria-live="polite"></p><button type="button" id="pular">Pular</button><i></i></div>
@@ -2702,6 +2709,22 @@ document.querySelectorAll('#abas button').forEach(a=>item(a.dataset.a in ic?a.da
   addEventListener('conta',e=>{J.gravar('logado',e.detail);tela.hidden=e.detail||convidado});
   addEventListener('erroLogin',e=>{document.getElementById('erroLogin').textContent=e.detail||'Não deu para entrar. Tente de novo.'});
 })();
+</script>
+<style>
+/* esconde a faixa amarela do meio durante a corrida */
+body:has(#pausa:not([hidden])) #obj-faixa{display:none}
+
+/* painel ADM centralizado no computador */
+@media (min-width:700px) and (min-height:500px){
+  #adm{flex-direction:column;justify-content:center;align-items:center;gap:18px}
+  #adm h2{align-self:center;flex:none}
+  #admbase{width:min(620px,92vw);max-width:620px}
+  #admpag{height:55vh;max-height:55vh}
+}
+</style>
+<script>
+/* aplicativo instalável: guarda os arquivos do jogo no aparelho */
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
